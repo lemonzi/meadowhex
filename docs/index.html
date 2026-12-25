@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#6f8f6b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MeadowHex">
+  <meta name="description" content="A cozy hex-tile landscape builder for peaceful play.">
+  <title>MeadowHex</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-viewport interactive landscape canvas -->
+    <canvas id="game-canvas" class="game-canvas" aria-label="Hex landscape board"></canvas>
+
+    <!-- Top Floating Pill HUD -->
+    <header class="top-hud" aria-label="Game status and controls">
+      <div class="hud-pill">
+        <div class="hud-score-level" aria-label="World level, missions, and score">
+          <button
+            id="btn-hud-level"
+            type="button"
+            class="hud-level-trigger"
+            aria-label="View world level and mission milestones"
+            title="World Level &amp; Mission Milestones"
+          >
+            <span id="level-badge" class="level-badge">Lv.1 Hamlet</span>
+            <span id="mission-progress-label" class="mission-progress-label">0/2 <span data-sprite="target" data-size="14" aria-hidden="true"></span></span>
+          </button>
+          <div class="hud-progress-row">
+            <div
+              class="level-progress-track"
+              role="progressbar"
+              aria-label="Missions toward next world level"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="level-progress-bar"
+            >
+              <div id="level-progress-fill" class="level-progress-fill"></div>
+            </div>
+            <span id="score-value" class="score-value" title="Score">0</span>
+            <div id="hud-sub-badges" class="hud-sub-badges" hidden>
+              <span id="mode-badge" class="mode-badge" hidden>Daily</span>
+              <button
+                id="streak-badge"
+                type="button"
+                class="streak-badge"
+                hidden
+                aria-label="View harmony streak rules"
+                title="Harmony Streak"
+              ><span data-sprite="streak" data-size="13" aria-hidden="true"></span> ×2</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button
+            id="btn-help"
+            type="button"
+            class="icon-btn icon-btn-help"
+            aria-label="Rules and help"
+            title="Rules &amp; Help"
+          >
+            <span data-sprite="help" data-size="19" aria-hidden="true"></span>
+          </button>
+
+          <button
+            id="btn-sound"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle sound"
+            aria-pressed="false"
+            title="Sound"
+          >
+            <span class="icon-sound-on" data-sprite="sound_on" data-size="19" aria-hidden="true"></span>
+            <span class="icon-sound-off" data-sprite="sound_off" data-size="19" aria-hidden="true"></span>
+          </button>
+
+          <button
+            id="btn-recenter"
+            type="button"
+            class="icon-btn"
+            aria-label="Recenter camera"
+            title="Recenter"
+          >
+            <span data-sprite="recenter" data-size="19" aria-hidden="true"></span>
+          </button>
+
+          <button
+            id="btn-menu"
+            type="button"
+            class="icon-btn"
+            aria-label="Open menu and progress"
+            title="Menu &amp; Progress"
+          >
+            <span data-sprite="menu" data-size="19" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Missions & Flags Strip -->
+      <div id="quests-strip" class="quests-strip" aria-label="Active missions and flags" hidden></div>
+
+      <!-- Non-blocking Celebratory Toast Banner -->
+      <div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
+    </header>
+
+    <!-- Gentle Non-Blocking World Arrival Banner -->
+    <div id="world-arrival-banner" class="world-arrival-banner" role="status" aria-live="polite" hidden>
+      <div id="world-arrival-eyebrow" class="world-arrival-eyebrow">Classic Realm</div>
+      <div id="world-arrival-name" class="world-arrival-name">Alderbrook</div>
+      <div class="world-arrival-rule" aria-hidden="true"></div>
+      <div id="world-arrival-subtitle" class="world-arrival-subtitle">A first chimney curls into the morning mist.</div>
+    </div>
+
+    <!-- Bottom Thumb-Friendly Dock -->
+    <footer class="bottom-dock-wrap" aria-label="Tile controls">
+      <div id="placement-hint" class="placement-hint" role="status" aria-live="polite">
+        Tap a glowing hex to place
+      </div>
+
+      <!-- Floating Golden Landmark Pill (shown when active tile is a special Landmark) -->
+      <div id="landmark-pill" class="landmark-pill" role="status" aria-live="polite" hidden></div>
+
+      <div class="bottom-dock">
+        <!-- Left: Rotate -->
+        <div class="dock-side dock-left">
+          <button
+            id="btn-rotate"
+            type="button"
+            class="dock-btn btn-rotate"
+            aria-label="Rotate tile 60 degrees"
+            title="Rotate"
+          >
+            <span class="btn-icon" data-sprite="rotate" data-size="22" aria-hidden="true"></span>
+            <span class="btn-text">Rotate</span>
+          </button>
+        </div>
+
+        <!-- Center: Large Active Tile on Stacked-Card Pedestal -->
+        <div id="tile-pedestal" class="active-tile-pedestal">
+          <div class="tile-stack-layer tile-stack-layer-2" aria-hidden="true"></div>
+          <div class="tile-stack-layer tile-stack-layer-1" aria-hidden="true"></div>
+          <button
+            id="btn-current-tile"
+            type="button"
+            class="current-tile-btn"
+            aria-label="Current tile, tap to rotate 60 degrees or drag onto the board"
+            title="Tap to rotate, drag to place"
+          >
+            <span class="empty-hex-placeholder" aria-hidden="true">
+              <svg viewBox="0 0 100 100" width="76" height="76" fill="none" focusable="false">
+                <polygon
+                  points="50,7 87.2,28.5 87.2,71.5 50,93 12.8,71.5 12.8,28.5"
+                  fill="rgba(122, 102, 74, 0.05)"
+                  stroke="currentColor"
+                  stroke-width="3.2"
+                  stroke-dasharray="7 5.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <canvas id="current-tile-canvas" class="current-tile-canvas" width="224" height="224"></canvas>
+            <span id="tiles-left-pill" class="tiles-left-pill" aria-label="Tiles remaining">
+              <span id="tiles-left-value">40</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Right: Bold Place Action -->
+        <div class="dock-side dock-right">
+          <button
+            id="btn-place"
+            type="button"
+            class="dock-btn btn-place"
+            disabled
+            aria-label="Place tile"
+          >
+            <span class="btn-icon" data-sprite="place" data-size="22" aria-hidden="true"></span>
+            <span class="btn-text">Place</span>
+            <span id="place-pts" class="place-pts" hidden>+0</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 3-Tab Menu Modal (Play | Progress | Themes) -->
+  <dialog id="menu-dialog" class="cozy-dialog" closedby="any" aria-labelledby="menu-title">
+    <div class="dialog-card menu-card">
+      <div class="dialog-header">
+        <div class="brand-lockup">
+          <img src="./icon.svg" alt="" class="brand-icon" width="38" height="38">
+          <div>
+            <h1 id="menu-title" class="dialog-title">MeadowHex</h1>
+            <p id="menu-mode-label" class="dialog-subtitle">Classic · Lv.1 Hamlet</p>
+          </div>
+        </div>
+        <button id="btn-menu-close" type="button" class="dialog-close-btn" aria-label="Close menu"><span data-sprite="close" data-size="16" aria-hidden="true"></span></button>
+      </div>
+
+      <!-- 3 Crisp Pill Tabs -->
+      <div class="menu-tabs" role="tablist" aria-label="Menu sections">
+        <button
+          id="tab-play"
+          type="button"
+          class="menu-tab is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-play"
+          data-tab="play"
+        >
+          Play
+        </button>
+        <button
+          id="tab-progress"
+          type="button"
+          class="menu-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-progress"
+          data-tab="progress"
+        >
+          Progress
+        </button>
+        <button
+          id="tab-themes"
+          type="button"
+          class="menu-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-themes"
+          data-tab="themes"
+        >
+          Themes
+        </button>
+      </div>
+
+      <!-- Scrollable Tab Body -->
+      <div class="menu-tab-body">
+        <!-- Tab 1: Play -->
+        <section id="panel-play" class="menu-tab-panel" role="tabpanel" aria-labelledby="tab-play">
+          <div class="menu-section">
+            <h2 class="section-heading">Controls</h2>
+            <div class="setting-toggle-stack">
+              <label class="setting-toggle-row" for="toggle-auto-place">
+                <span class="setting-toggle-copy">
+                  <span class="setting-toggle-label">Auto-place on tap / drop</span>
+                  <span class="setting-toggle-sublabel">Immediately place when tapping a valid hex or dropping a dragged tile</span>
+                </span>
+                <span class="toggle-switch">
+                  <input id="toggle-auto-place" type="checkbox" class="toggle-switch-input">
+                  <span class="toggle-switch-track" aria-hidden="true">
+                    <span class="toggle-switch-thumb"></span>
+                  </span>
+                </span>
+              </label>
+
+              <label class="setting-toggle-row" for="toggle-show-tips">
+                <span class="setting-toggle-copy">
+                  <span class="setting-toggle-label">Rule discovery popups</span>
+                  <span class="setting-toggle-sublabel">Show quick visual cards when discovering new rules &amp; unlocks</span>
+                </span>
+                <span class="toggle-switch">
+                  <input id="toggle-show-tips" type="checkbox" class="toggle-switch-input" checked>
+                  <span class="toggle-switch-track" aria-hidden="true">
+                    <span class="toggle-switch-thumb"></span>
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <h2 class="section-heading">Game Modes</h2>
+            <div id="modes-list" class="modes-list"></div>
+          </div>
+
+          <div class="dialog-btn-stack">
+            <button id="btn-resume" type="button" class="cozy-btn cozy-btn-primary" autofocus>
+              Resume Current World
+            </button>
+            <button id="btn-save-postcard-menu" type="button" class="cozy-btn cozy-btn-postcard">
+              <svg class="btn-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+                <path d="M3.5 16l4.8-4.6a1.4 1.4 0 0 1 2 0l3.2 3.1 2.2-2.1a1.4 1.4 0 0 1 2 0L20.5 15"></path>
+                <circle cx="9" cy="9.5" r="1.4"></circle>
+              </svg>
+              Save Postcard
+            </button>
+            <div class="dialog-btn-row">
+              <button id="btn-restart-mode" type="button" class="cozy-btn cozy-btn-secondary">
+                Restart Mode
+              </button>
+              <button id="btn-menu-help" type="button" class="cozy-btn cozy-btn-tertiary">
+                <span data-sprite="help" data-size="16" aria-hidden="true"></span> Rules &amp; Help
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Progress -->
+        <section id="panel-progress" class="menu-tab-panel" role="tabpanel" aria-labelledby="tab-progress" hidden>
+          <div class="menu-section">
+            <h2 class="section-heading">Best Scores by Mode</h2>
+            <div class="best-scores-grid">
+              <div class="best-score-card best-score-card--gold">
+                <span class="best-score-label">Classic</span>
+                <span id="best-classic" class="best-score-value">0</span>
+              </div>
+              <div class="best-score-card">
+                <span class="best-score-label">Daily</span>
+                <span id="best-daily" class="best-score-value">0</span>
+              </div>
+              <div class="best-score-card">
+                <span class="best-score-label">Quick 25</span>
+                <span id="best-quick" class="best-score-value">0</span>
+              </div>
+              <div class="best-score-card">
+                <span class="best-score-label">Hardcore</span>
+                <span id="best-hardcore" class="best-score-value">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <h2 class="section-heading">Unlocked Landmarks</h2>
+            <div id="landmarks-row" class="landmarks-row"></div>
+          </div>
+
+          <div class="menu-section menu-section-last">
+            <h2 class="section-heading">Challenges</h2>
+            <div id="challenges-list" class="challenges-list"></div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Themes -->
+        <section id="panel-themes" class="menu-tab-panel" role="tabpanel" aria-labelledby="tab-themes" hidden>
+          <div class="menu-section menu-section-last">
+            <h2 class="section-heading">Biome Themes</h2>
+            <div id="themes-grid" class="themes-grid"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dedicated Rules & Help Dialog -->
+  <dialog id="help-dialog" class="cozy-dialog" closedby="any" aria-labelledby="help-title">
+    <div class="dialog-card help-card">
+      <div class="dialog-header">
+        <div class="brand-lockup">
+          <span class="help-crest" data-sprite="help" data-size="22" aria-hidden="true"></span>
+          <div>
+            <h1 id="help-title" class="dialog-title">Rules &amp; Help</h1>
+            <p class="dialog-subtitle">Your field guide to peaceful landscapes</p>
+          </div>
+        </div>
+        <button id="btn-help-close" type="button" class="dialog-close-btn" aria-label="Close rules and help"><span data-sprite="close" data-size="16" aria-hidden="true"></span></button>
+      </div>
+
+      <div class="help-sections">
+        <section class="help-section">
+          <h2 class="help-heading"><span data-sprite="compass" data-size="16" aria-hidden="true"></span> 1. Touch Controls</h2>
+          <ul class="help-bullets">
+            <li><strong>Tap to Preview &amp; Place:</strong> Tap a glowing hex to preview your active tile, tap the same hex again (or tap the <strong>large tile</strong> / <strong>Rotate</strong>) to spin 60°, then tap <strong>Place</strong> to confirm.</li>
+            <li><strong>Drag &amp; Drop:</strong> Drag the <strong>large tile</strong> directly from the tile stack onto any glowing hex on the board.</li>
+            <li><strong>Auto-Place on Tap / Drop:</strong> Toggle <strong>Auto-place on tap / drop</strong> in the Menu&rsquo;s <strong>Play</strong> tab to immediately place tiles on a valid tap or drop without pressing Place.</li>
+            <li><strong>Camera:</strong> Drag the board to pan and pinch (or scroll) to zoom.</li>
+          </ul>
+        </section>
+
+        <section class="help-section">
+          <h2 class="help-heading"><span data-sprite="meadow" data-size="16" aria-hidden="true"></span> 2. Biomes &amp; Edge Matching</h2>
+          <p class="help-text">
+            Match <strong>Meadow</strong>, <strong>Forest</strong>, <strong>Village</strong>, and <strong>Field</strong> edges to earn <strong>+10 pts</strong> per matched edge.
+            <strong>Rivers</strong> must connect strictly River-to-River, and <strong>Rails</strong> must connect strictly Rail-to-Rail.
+          </p>
+        </section>
+
+        <section class="help-section">
+          <h2 class="help-heading"><span data-sprite="streak" data-size="16" aria-hidden="true"></span> 3. Harmony Streaks &amp; Perfects</h2>
+          <ul class="help-bullets">
+            <li><strong>Harmony Streaks:</strong> Place a tile with <strong>2+ matched edges and 0 mismatches</strong> (or <strong>3+ matches</strong>) to grow your streak. At <strong><span data-sprite="streak" data-size="13" aria-hidden="true"></span> ×2</strong> and up, earn <strong>+10 to +30 bonus pts</strong> per tile!</li>
+            <li><strong>Perfect 6/6 Fits:</strong> Surround a tile so all 6 neighboring edges match for <strong>+60 pts</strong>, <strong>+1 extra tile</strong>, and a golden star.</li>
+          </ul>
+        </section>
+
+        <section class="help-section">
+          <h2 class="help-heading"><span data-sprite="flag" data-size="16" aria-hidden="true"></span> 4. Missions &amp; Flags</h2>
+          <ul class="help-bullets">
+            <li><strong>N+ Min &amp; =N Exact Missions:</strong> Reach the target biome size for <strong>+5 tiles</strong> (<strong>+6</strong> for exact <strong>=N</strong>).</li>
+            <li><strong><span data-sprite="harmony" data-size="14" aria-hidden="true"></span> Harmony Pair Missions:</strong> Place the requested partner biome next to the group for <strong>+4 tiles</strong>.</li>
+            <li><strong><span data-sprite="crown" data-size="14" aria-hidden="true"></span> Crown Ring Missions:</strong> Surround the mission hex on all 6 sides for <strong>+5 tiles</strong>.</li>
+            <li><strong><span data-sprite="flag" data-size="14" aria-hidden="true"></span> Flag Missions:</strong> Close every open edge of a flagged group for <strong>+5 tiles</strong> and <strong>+50 pts per tile</strong> (min 100 pts).</li>
+            <li><strong>Level Up &amp; Jump:</strong> Completing missions advances your World Level (<strong>+5 tiles</strong> each). Tap any mission chip below the top bar to jump &amp; highlight the group.</li>
+          </ul>
+        </section>
+
+        <section class="help-section">
+          <h2 class="help-heading"><span data-sprite="classic" data-size="16" aria-hidden="true"></span> 5. Game Modes</h2>
+          <ul class="help-bullets">
+            <li><strong>Classic:</strong> 40 tiles with gradual rivers, rails, and level-up rewards.</li>
+            <li><strong>Daily Seed:</strong> Everyone gets the exact same tile sequence for today&rsquo;s date—replay to beat your Daily Best and build a Daily Streak!</li>
+            <li><strong>Quick 25:</strong> Snappy 25-tile sprint with faster milestones and livelier missions.</li>
+            <li><strong>Hardcore 1.25×:</strong> 30 tiles, rivers &amp; rails from tile 1, tighter missions, and <strong>1.25× points</strong>.</li>
+            <li><strong>Creative ∞:</strong> Endless tiles for relaxing, open-ended landscape building.</li>
+          </ul>
+        </section>
+
+        <section class="help-section">
+          <h2 class="help-heading"><span data-sprite="castle" data-size="16" aria-hidden="true"></span> 6. Challenges, Landmarks &amp; Themes</h2>
+          <p class="help-text">
+            Complete <strong>12 Challenges</strong> in the Progress tab to unlock <strong>6 Special Landmark Tiles</strong> (<em>Windmill, Ancient Oak, Watermill, Train Station, Lookout Tower, Castle Keep</em>) that appear in future runs with bonus points and 2× mission power, plus <strong>5 Biome Themes</strong>—all saved offline on your device.
+          </p>
+        </section>
+      </div>
+
+      <div class="help-footer">
+        <div class="dialog-btn-stack">
+          <button id="btn-help-done" type="button" class="cozy-btn cozy-btn-primary" autofocus>
+            Got It, Let&rsquo;s Build!
+          </button>
+          <button id="btn-reset-tips" type="button" class="cozy-btn cozy-btn-secondary">
+            <span data-sprite="compass" data-size="16" aria-hidden="true"></span> Reset rule tips
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Unified Queued Storybook Unlock & Rule Discovery Modal -->
+  <dialog id="unlock-dialog" class="cozy-dialog" closedby="any" aria-labelledby="unlock-title">
+    <div class="dialog-card unlock-card">
+      <div class="unlock-top-bar">
+        <span id="unlock-eyebrow" class="unlock-eyebrow"><span data-sprite="sparkle" data-size="14" aria-hidden="true"></span> NEW LANDMARK</span>
+        <button id="btn-unlock-close" type="button" class="dialog-close-btn" aria-label="Close"><span data-sprite="close" data-size="16" aria-hidden="true"></span></button>
+      </div>
+
+      <div id="unlock-visual" class="unlock-visual">
+        <div id="unlock-tile-wrap" class="unlock-tile-wrap" hidden>
+          <canvas id="unlock-tile-canvas" class="unlock-tile-canvas" width="240" height="240" aria-hidden="true"></canvas>
+        </div>
+        <div id="unlock-swatch-wrap" class="unlock-swatch-wrap" hidden>
+          <div id="unlock-swatches" class="unlock-swatches" aria-hidden="true"></div>
+          <span id="unlock-swatch-caption" class="unlock-swatch-caption"></span>
+        </div>
+        <div id="unlock-emblem-wrap" class="unlock-emblem-wrap" hidden>
+          <span id="unlock-emblem" class="unlock-emblem" aria-hidden="true"><span data-sprite="perfect" data-size="44" aria-hidden="true"></span></span>
+        </div>
+      </div>
+
+      <h2 id="unlock-title" class="dialog-title unlock-title"></h2>
+      <blockquote id="unlock-epigraph" class="unlock-epigraph" hidden></blockquote>
+      <p id="unlock-desc" class="unlock-desc"></p>
+
+      <ul id="unlock-bullets" class="unlock-bullets"></ul>
+
+      <div id="unlock-meta" class="unlock-meta" hidden></div>
+
+      <div class="unlock-footer">
+        <button id="btn-unlock-secondary" type="button" class="cozy-btn cozy-btn-tertiary" hidden></button>
+        <button id="btn-unlock-ok" type="button" class="cozy-btn cozy-btn-primary" autofocus>Got it!</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Rich Framed Storybook Chronicle / Game Over Dialog -->
+  <dialog id="gameover-dialog" class="cozy-dialog" aria-labelledby="gameover-title">
+    <div class="dialog-card gameover-card chronicle-card">
+      <div class="gameover-top">
+        <div class="gameover-crest" data-sprite="field" data-size="38" aria-hidden="true"></div>
+        <div class="go-badge-row">
+          <span id="go-mode-badge" class="go-mode-badge">Classic</span>
+          <span id="go-epithet" class="go-epithet-pill" hidden>Peaceful Hamlet</span>
+        </div>
+      </div>
+      <h1 id="gameover-title" class="dialog-title chronicle-headline">The Chronicle of Alderbrook</h1>
+      <div class="chronicle-divider" aria-hidden="true"></div>
+      <blockquote id="gameover-epitaph" class="chronicle-epitaph">
+        A peaceful world complete — what a lovely landscape!
+      </blockquote>
+
+      <div id="gameover-new-best" class="new-best-ribbon" hidden><span data-sprite="perfect" data-size="14" aria-hidden="true"></span> NEW BEST!</div>
+
+      <div class="summary-grid">
+        <div class="summary-tile summary-tile-featured">
+          <span class="summary-label">Final Score</span>
+          <span id="go-score" class="summary-value">0</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-label">Mode Best</span>
+          <span id="go-best" class="summary-value">0</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-label">World Level</span>
+          <span id="go-level" class="summary-value summary-value-sm">Lv.1 Hamlet</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-label">Largest Biome</span>
+          <span id="go-largest-biome" class="summary-value summary-value-sm">—</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-label">Max Streak</span>
+          <span id="go-max-streak" class="summary-value">0</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-label">Missions</span>
+          <span id="go-quests" class="summary-value">0</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-label">Flags Closed</span>
+          <span id="go-flags" class="summary-value">0</span>
+        </div>
+        <div class="summary-tile summary-tile-span">
+          <span class="summary-label">Perfect 6/6 Fits</span>
+          <span id="go-perfects" class="summary-value">0</span>
+        </div>
+      </div>
+
+      <!-- New Unlocks This Run Strip -->
+      <div id="go-unlocks-section" class="go-unlocks-section" hidden>
+        <h2 class="go-unlocks-heading"><span data-sprite="sparkle" data-size="14" aria-hidden="true"></span> New Unlocks This Run</h2>
+        <div id="go-unlocks-list" class="go-unlocks-list"></div>
+      </div>
+
+      <div class="dialog-btn-stack">
+        <button id="btn-go-again" type="button" class="cozy-btn cozy-btn-primary" autofocus>
+          Play Again
+        </button>
+        <button id="btn-save-postcard-over" type="button" class="cozy-btn cozy-btn-postcard">
+          <svg class="btn-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+            <path d="M3.5 16l4.8-4.6a1.4 1.4 0 0 1 2 0l3.2 3.1 2.2-2.1a1.4 1.4 0 0 1 2 0L20.5 15"></path>
+            <circle cx="9" cy="9.5" r="1.4"></circle>
+          </svg>
+          Save Postcard
+        </button>
+        <button id="btn-go-daily" type="button" class="cozy-btn cozy-btn-tertiary" hidden>
+          <span data-sprite="daily" data-size="16" aria-hidden="true"></span> Today&rsquo;s Daily
+        </button>
+        <button id="btn-go-creative" type="button" class="cozy-btn cozy-btn-secondary">
+          Continue in Creative
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
