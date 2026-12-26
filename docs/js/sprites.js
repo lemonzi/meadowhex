@@ -85,7 +85,7 @@ const path = (cmds, fill, stroke = INK, sw = DEFAULT_SW, opacity = 1) => ({
 });
 
 /**
- * All 38 handcrafted vector sprites in 24x24 viewBox coordinates.
+ * All 40 handcrafted vector sprites in 24x24 viewBox coordinates.
  * Every sprite is rendered identically by both getSpriteSvg() and drawSprite().
  */
 const SPRITE_DEFS = Object.freeze({
@@ -542,7 +542,7 @@ const SPRITE_DEFS = Object.freeze({
   ],
 
   // =========================================================================
-  // UI & MODES (15)
+  // UI & MODES (17)
   // =========================================================================
   sound_on: [
     p([[4.0, 9.2], [8.2, 9.2], [13.2, 5.0], [13.2, 19.0], [8.2, 14.8], [4.0, 14.8]], GOLD_MID, INK, 1.45),
@@ -565,6 +565,22 @@ const SPRITE_DEFS = Object.freeze({
     l(17.6, 12.0, 21.2, 12.0, INK, 1.7),
     c(12.0, 12.0, 2.4, CRIMSON, INK, 1.25),
     c(11.4, 11.4, 0.65, WARM_WHITE, 'none', 0, 0.9)
+  ],
+
+  fullscreen: [
+    // 4 outward corner brackets
+    path([['M', 4.2, 9.4], ['L', 4.2, 4.2], ['L', 9.4, 4.2]], 'none', INK, 2.2),
+    path([['M', 14.6, 4.2], ['L', 19.8, 4.2], ['L', 19.8, 9.4]], 'none', INK, 2.2),
+    path([['M', 19.8, 14.6], ['L', 19.8, 19.8], ['L', 14.6, 19.8]], 'none', INK, 2.2),
+    path([['M', 9.4, 19.8], ['L', 4.2, 19.8], ['L', 4.2, 14.6]], 'none', INK, 2.2)
+  ],
+
+  fullscreen_exit: [
+    // 4 inward corner brackets
+    path([['M', 4.2, 9.2], ['L', 9.2, 9.2], ['L', 9.2, 4.2]], 'none', INK, 2.2),
+    path([['M', 14.8, 4.2], ['L', 14.8, 9.2], ['L', 19.8, 9.2]], 'none', INK, 2.2),
+    path([['M', 19.8, 14.8], ['L', 14.8, 14.8], ['L', 14.8, 19.8]], 'none', INK, 2.2),
+    path([['M', 9.2, 19.8], ['L', 9.2, 14.8], ['L', 4.2, 14.8]], 'none', INK, 2.2)
   ],
 
   menu: [
