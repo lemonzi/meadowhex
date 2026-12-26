@@ -4844,7 +4844,18 @@ export function createRenderer(canvas) {
 
   let preview = null;
   let dragGhost = null;
-  const dragSpring = { active: false, x: 0, y: 0, vx: 0, vy: 0, lift: 1 };
+  const dragSpring = {
+    active: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    ox: 0,
+    oy: 0,
+    lift: 1,
+    settled: true,
+    wasLocked: false
+  };
   let rafId = null;
   let lastFrameTime = 0;
 
@@ -5030,10 +5041,32 @@ export function createRenderer(canvas) {
       dragSpring.active = false;
       dragSpring.vx = 0;
       dragSpring.vy = 0;
+      dragSpring.ox = 0;
+      dragSpring.oy = 0;
       dragSpring.lift = 1;
+      dragSpring.settled = true;
+      dragSpring.wasLocked = false;
       return;
     }
     dragGhost = dragOrNull;
+    if (
+      !dragSpring.active &&
+      typeof dragOrNull.pointerWorldX === 'number' &&
+      typeof dragOrNull.pointerWorldY === 'number' &&
+      Number.isFinite(dragOrNull.pointerWorldX) &&
+      Number.isFinite(dragOrNull.pointerWorldY)
+    ) {
+      dragSpring.active = true;
+      dragSpring.x = dragOrNull.pointerWorldX;
+      dragSpring.y = dragOrNull.pointerWorldY;
+      dragSpring.vx = 0;
+      dragSpring.vy = 0;
+      dragSpring.ox = 0;
+      dragSpring.oy = 0;
+      dragSpring.lift = 1;
+      dragSpring.settled = true;
+      dragSpring.wasLocked = false;
+    }
   }
 
   function spawnParticles(
@@ -5572,7 +5605,7 @@ export function createRenderer(canvas) {
       m.v = wrap01(m.v + m.vv * dtSec);
     }
 
-    // Step silky soft-lock spring-tension drag physics
+    // Step zero-lag 1:1 free drag & crisp tactile soft-lock spring physics
     if (
       dragGhost &&
       dragGhost.tile &&
@@ -5581,42 +5614,104 @@ export function createRenderer(canvas) {
       Number.isFinite(dragGhost.pointerWorldX) &&
       Number.isFinite(dragGhost.pointerWorldY)
     ) {
+      const pointerX = dragGhost.pointerWorldX;
+      const pointerY = dragGhost.pointerWorldY;
+
       if (!dragSpring.active) {
         dragSpring.active = true;
-        dragSpring.x = dragGhost.pointerWorldX;
-        dragSpring.y = dragGhost.pointerWorldY;
+        dragSpring.x = pointerX;
+        dragSpring.y = pointerY;
         dragSpring.vx = 0;
         dragSpring.vy = 0;
+        dragSpring.ox = 0;
+        dragSpring.oy = 0;
         dragSpring.lift = 1;
+        dragSpring.settled = true;
+        dragSpring.wasLocked = false;
       }
 
       const lockHex = dragGhost.lockHex;
-      let targetX = dragGhost.pointerWorldX;
-      let targetY = dragGhost.pointerWorldY;
+      const isLocked = Boolean(
+        lockHex && typeof lockHex.q === 'number' && typeof lockHex.r === 'number'
+      );
       let targetLift = 1.0;
 
-      if (lockHex && typeof lockHex.q === 'number' && typeof lockHex.r === 'number') {
+      if (isLocked) {
         const hexCenter = axialToPixel(lockHex.q, lockHex.r, HEX_SIZE);
         // Tactile magnetic blend: elastic spring tension toward pointer before releasing lock
-        targetX = hexCenter.x + (dragGhost.pointerWorldX - hexCenter.x) * 0.28;
-        targetY = hexCenter.y + (dragGhost.pointerWorldY - hexCenter.y) * 0.28;
+        const targetX = hexCenter.x + (pointerX - hexCenter.x) * 0.28;
+        const targetY = hexCenter.y + (pointerY - hexCenter.y) * 0.28;
         targetLift = 0.35;
+
+        if (!dragSpring.wasLocked) {
+          dragSpring.vx = 0;
+          dragSpring.vy = 0;
+        }
+        dragSpring.ox = 0;
+        dragSpring.oy = 0;
+        dragSpring.settled = false;
+        dragSpring.wasLocked = true;
+
+        const stiffness = 780;
+        const damping = 52;
+        const subSteps = Math.max(1, Math.ceil(dtSec / 0.004));
+        const subDt = dtSec / subSteps;
+        for (let s = 0; s < subSteps; s++) {
+          const ax = (targetX - dragSpring.x) * stiffness - dragSpring.vx * damping;
+          const ay = (targetY - dragSpring.y) * stiffness - dragSpring.vy * damping;
+          dragSpring.vx += ax * subDt;
+          dragSpring.vy += ay * subDt;
+          dragSpring.x += dragSpring.vx * subDt;
+          dragSpring.y += dragSpring.vy * subDt;
+        }
+      } else {
+        if (dragSpring.wasLocked) {
+          // Just popped out of a soft lock: spring the release offset to 0 while tracking pointer 1:1
+          dragSpring.ox = dragSpring.x - pointerX;
+          dragSpring.oy = dragSpring.y - pointerY;
+          dragSpring.vx = 0;
+          dragSpring.vy = 0;
+          dragSpring.settled = false;
+          dragSpring.wasLocked = false;
+        }
+
+        if (dragSpring.settled) {
+          // Zero-lag 1:1 tracking at any zoom level
+          dragSpring.x = pointerX;
+          dragSpring.y = pointerY;
+          dragSpring.vx = 0;
+          dragSpring.vy = 0;
+          dragSpring.ox = 0;
+          dragSpring.oy = 0;
+        } else {
+          // Ultra-crisp critically-damped release pop (~50ms) collapsing offset to 0 with zero trailing lag
+          const stiffness = 1800;
+          const damping = 85;
+          const subSteps = Math.max(1, Math.ceil(dtSec / 0.004));
+          const subDt = dtSec / subSteps;
+          for (let s = 0; s < subSteps; s++) {
+            const ax = -dragSpring.ox * stiffness - dragSpring.vx * damping;
+            const ay = -dragSpring.oy * stiffness - dragSpring.vy * damping;
+            dragSpring.vx += ax * subDt;
+            dragSpring.vy += ay * subDt;
+            dragSpring.ox += dragSpring.vx * subDt;
+            dragSpring.oy += dragSpring.vy * subDt;
+          }
+
+          const snapEps = 0.5 / Math.max(MIN_ZOOM, camera.zoom);
+          if (Math.hypot(dragSpring.ox, dragSpring.oy) <= snapEps) {
+            dragSpring.ox = 0;
+            dragSpring.oy = 0;
+            dragSpring.vx = 0;
+            dragSpring.vy = 0;
+            dragSpring.settled = true;
+          }
+          dragSpring.x = pointerX + dragSpring.ox;
+          dragSpring.y = pointerY + dragSpring.oy;
+        }
       }
 
-      const stiffness = 340;
-      const damping = 28;
-      const subSteps = dtSec > 0.025 ? 2 : 1;
-      const subDt = dtSec / subSteps;
-      for (let s = 0; s < subSteps; s++) {
-        const ax = (targetX - dragSpring.x) * stiffness - dragSpring.vx * damping;
-        const ay = (targetY - dragSpring.y) * stiffness - dragSpring.vy * damping;
-        dragSpring.vx += ax * subDt;
-        dragSpring.vy += ay * subDt;
-        dragSpring.x += dragSpring.vx * subDt;
-        dragSpring.y += dragSpring.vy * subDt;
-      }
-
-      const liftK = 1 - Math.exp(-16 * dtSec);
+      const liftK = 1 - Math.exp(-22 * dtSec);
       dragSpring.lift += (targetLift - dragSpring.lift) * liftK;
     }
 

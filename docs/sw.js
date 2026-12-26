@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'meadowhex-v4';
+const CACHE_VERSION = 'meadowhex-v5';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
