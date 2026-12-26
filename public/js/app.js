@@ -132,8 +132,6 @@ const tilesLeftEl = document.getElementById('tiles-left-value');
 const btnHelp = document.getElementById('btn-help');
 const btnSound = document.getElementById('btn-sound');
 const btnRecenter = document.getElementById('btn-recenter');
-const btnFullscreen = document.getElementById('btn-fullscreen');
-const iconFullscreenEl = document.getElementById('icon-fullscreen');
 const btnMenu = document.getElementById('btn-menu');
 const btnCurrentTile = document.getElementById('btn-current-tile');
 const btnRotate = document.getElementById('btn-rotate');
@@ -152,8 +150,6 @@ const menuPanels = {
 const metaThemeColorEl = document.getElementById('meta-theme-color');
 const toggleAutoPlace = document.getElementById('toggle-auto-place');
 const toggleShowTips = document.getElementById('toggle-show-tips');
-const rowFullscreenEl = document.getElementById('row-fullscreen');
-const toggleFullscreen = document.getElementById('toggle-fullscreen');
 const modesListEl = document.getElementById('modes-list');
 const btnResume = document.getElementById('btn-resume');
 const btnSavePostcardMenu = document.getElementById('btn-save-postcard-menu');
@@ -3127,88 +3123,6 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-const isFullscreenSupported = Boolean(
-  document.fullscreenEnabled || document.webkitFullscreenEnabled
-);
-
-function getFullscreenElement() {
-  return document.fullscreenElement || document.webkitFullscreenElement || null;
-}
-
-function syncFullscreenToggle() {
-  const isActive = Boolean(getFullscreenElement());
-
-  if (rowFullscreenEl) {
-    if (!isFullscreenSupported) {
-      rowFullscreenEl.hidden = true;
-    } else {
-      rowFullscreenEl.hidden = false;
-      if (toggleFullscreen) {
-        toggleFullscreen.checked = isActive;
-      }
-    }
-  }
-
-  if (btnFullscreen) {
-    if (!isFullscreenSupported) {
-      btnFullscreen.hidden = true;
-    } else {
-      btnFullscreen.hidden = false;
-      btnFullscreen.setAttribute('aria-pressed', String(isActive));
-      btnFullscreen.setAttribute('aria-label', isActive ? 'Exit fullscreen' : 'Enter fullscreen');
-      btnFullscreen.title = isActive ? 'Exit Fullscreen' : 'Fullscreen';
-      btnFullscreen.classList.toggle('is-fullscreen', isActive);
-      if (iconFullscreenEl) {
-        const spriteName = isActive ? 'fullscreen_exit' : 'fullscreen';
-        iconFullscreenEl.dataset.sprite = spriteName;
-        iconFullscreenEl.replaceChildren(createSpriteNode(spriteName, 18));
-      }
-    }
-  }
-}
-
-async function enterFullscreen() {
-  const el = document.documentElement;
-  if (typeof el.requestFullscreen === 'function') {
-    try {
-      await el.requestFullscreen({ navigationUI: 'hide' });
-      return;
-    } catch {
-      try {
-        await el.requestFullscreen();
-        return;
-      } catch {
-        // Fall through to webkit fallback
-      }
-    }
-  }
-  if (typeof el.webkitRequestFullscreen === 'function') {
-    try {
-      await Promise.resolve(el.webkitRequestFullscreen());
-    } catch {
-      // Ignore fullscreen denial or unsupported state
-    }
-  }
-}
-
-async function exitFullscreen() {
-  const exit = document.exitFullscreen || document.webkitExitFullscreen;
-  if (typeof exit === 'function' && getFullscreenElement()) {
-    try {
-      await Promise.resolve(exit.call(document));
-    } catch {
-      // Ignore exit errors
-    }
-  }
-}
-
-function setFullscreen(wantsFullscreen) {
-  const op = wantsFullscreen ? enterFullscreen() : exitFullscreen();
-  op.finally(() => {
-    syncFullscreenToggle();
-  });
-}
-
 let viewportResizeRaf = null;
 function scheduleViewportResize() {
   renderer.resize();
@@ -3223,25 +3137,6 @@ function scheduleViewportResize() {
   });
 }
 
-if (btnFullscreen) {
-  btnFullscreen.addEventListener('click', () => {
-    setFullscreen(!getFullscreenElement());
-  });
-}
-
-if (toggleFullscreen) {
-  toggleFullscreen.addEventListener('change', () => {
-    setFullscreen(Boolean(toggleFullscreen.checked));
-  });
-}
-
-function handleFullscreenChange() {
-  syncFullscreenToggle();
-  scheduleViewportResize();
-}
-
-document.addEventListener('fullscreenchange', handleFullscreenChange);
-document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 window.addEventListener('resize', scheduleViewportResize);
 window.addEventListener('orientationchange', scheduleViewportResize);
 
@@ -3250,7 +3145,6 @@ window.addEventListener('orientationchange', scheduleViewportResize);
    ============================================================================ */
 
 hydrateSprites();
-syncFullscreenToggle();
 const initialState = game.getState();
 applyTheme(initialState.activeTheme || 'spring');
 renderer.resize();

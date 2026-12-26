@@ -315,8 +315,8 @@ body {
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1px solid var(--border-warm);
   background: linear-gradient(180deg, #fffef9 0%, #f6eedf 100%);
@@ -332,11 +332,6 @@ body {
 
 .icon-btn[hidden] {
   display: none;
-}
-
-.icon-btn.is-fullscreen {
-  background: linear-gradient(180deg, #f9f0d8 0%, #eeddb5 100%);
-  border-color: rgba(212, 155, 56, 0.56);
 }
 
 .icon-btn-help {
