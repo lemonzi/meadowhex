@@ -1,5 +1,5 @@
 :root {
-  --bg-parchment: #f1eadb;
+  --bg-parchment: #f2ebd9;
   --bg-parchment-deep: #e2d8c2;
   --surface-card: rgba(251, 246, 236, 0.93);
   --surface-card-solid: #faf5ea;
@@ -44,24 +44,29 @@
 }
 
 /* Subtle UI harmony with active biome theme */
+:root[data-theme="spring"] {
+  --bg-parchment: #f2ebd9;
+  --bg-parchment-deep: #e2d8c2;
+}
+
 :root[data-theme="autumn"] {
-  --bg-parchment: #f2e4ce;
+  --bg-parchment: #efe1c9;
   --bg-parchment-deep: #e2cca9;
 }
 
 :root[data-theme="winter"] {
-  --bg-parchment: #eef2f5;
+  --bg-parchment: #e7edf2;
   --bg-parchment-deep: #dce4eb;
 }
 
 :root[data-theme="blossom"] {
-  --bg-parchment: #f7ecee;
+  --bg-parchment: #f4e7e5;
   --bg-parchment-deep: #ebd9de;
 }
 
 :root[data-theme="twilight"] {
-  --bg-parchment: #eae5f2;
-  --bg-parchment-deep: #d9d1e6;
+  --bg-parchment: #ddd6e3;
+  --bg-parchment-deep: #cfc6da;
 }
 
 *,
@@ -76,9 +81,10 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
+  height: 100%;
   height: 100dvh;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, var(--bg-parchment) 0%, var(--bg-parchment-deep) 100%);
+  background: var(--bg-parchment, #f2ebd9);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   user-select: none;
@@ -90,12 +96,13 @@ body {
 .app-shell {
   position: relative;
   width: 100%;
+  height: 100%;
   height: 100dvh;
   overflow: hidden;
 }
 
 .game-canvas {
-  position: absolute;
+  position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -1258,6 +1265,10 @@ dialog.cozy-dialog::backdrop {
   transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
+.setting-toggle-row[hidden] {
+  display: none;
+}
+
 .setting-toggle-row:has(.toggle-switch-input:checked) {
   border-color: var(--sage-600);
   background: var(--sage-soft);
@@ -2399,5 +2410,174 @@ dialog.cozy-dialog::backdrop {
   .current-tile-canvas {
     width: 108px;
     height: 108px;
+  }
+}
+
+/* Adaptive landscape layout (mobile & handheld landscape) */
+@media (orientation: landscape) and (max-height: 580px) {
+  .top-hud {
+    left: 0;
+    right: auto;
+    align-items: flex-start;
+    max-width: calc(100vw - 140px - env(safe-area-inset-right));
+    padding: max(8px, env(safe-area-inset-top)) 0 0 max(10px, env(safe-area-inset-left));
+    gap: 5px;
+  }
+
+  .hud-pill {
+    width: auto;
+    max-width: min(410px, calc(100vw - 152px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    padding: 4px 7px 4px 11px;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .quests-strip {
+    max-width: calc(100vw - 152px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    padding: 1px 2px 2px;
+  }
+
+  .quest-chip {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+
+  .toast-container {
+    align-items: flex-start;
+    max-width: calc(100vw - 152px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+
+  .world-arrival-banner {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    left: calc((100vw - 126px) / 2);
+    padding: 8px 16px 9px;
+  }
+
+  .bottom-dock-wrap {
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: max(10px, env(safe-area-inset-right));
+    justify-content: center;
+    align-items: flex-end;
+    gap: 0;
+    padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom)) 0;
+  }
+
+  .placement-hint {
+    position: fixed;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 152px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    padding: 4px 12px;
+    font-size: 11.5px;
+    text-align: left;
+  }
+
+  .landmark-pill {
+    position: fixed;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 34px);
+    max-width: calc(100vw - 152px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    margin-bottom: 0;
+    padding: 4px 11px;
+    font-size: 11.5px;
+  }
+
+  .bottom-dock {
+    width: 112px;
+    max-width: 112px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 8px;
+    border-radius: 22px;
+  }
+
+  .dock-right {
+    order: 1;
+    width: 100%;
+  }
+
+  .active-tile-pedestal {
+    order: 2;
+    width: 92px;
+    height: 92px;
+    margin: 2px 0;
+  }
+
+  .tile-stack-layer {
+    border-radius: 18px;
+  }
+
+  .current-tile-btn {
+    width: 92px;
+    height: 92px;
+    border-radius: 18px;
+  }
+
+  .current-tile-canvas {
+    width: 84px;
+    height: 84px;
+  }
+
+  .empty-hex-placeholder svg {
+    width: 58px;
+    height: 58px;
+  }
+
+  .tiles-left-pill {
+    right: -5px;
+    bottom: -5px;
+    min-width: 28px;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+
+  .dock-left {
+    order: 3;
+    width: 100%;
+  }
+
+  .btn-place,
+  .btn-rotate {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 4px;
+    padding: 6px 6px;
+    border-radius: 14px;
+  }
+
+  .btn-place {
+    min-height: 46px;
+    flex-wrap: wrap;
+  }
+
+  .btn-place .btn-icon,
+  .btn-rotate .btn-icon {
+    font-size: 17px;
+  }
+
+  .btn-place .btn-text,
+  .btn-rotate .btn-text {
+    font-size: 12px;
+  }
+
+  .place-pts {
+    margin-top: 0;
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+
+  .dialog-card {
+    max-height: calc(100dvh - 16px);
   }
 }

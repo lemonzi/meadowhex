@@ -76,6 +76,14 @@ const THEME_SWATCHES = {
   twilight: ['#3a6b68', '#e8b954', '#7484b5', '#4c3f70'],
 };
 
+const THEME_CHROME_COLORS = {
+  spring: '#f2ebd9',
+  autumn: '#efe1c9',
+  winter: '#e7edf2',
+  blossom: '#f4e7e5',
+  twilight: '#ddd6e3',
+};
+
 const MODAL_DELAY_MS = 450;
 const MODAL_CHAIN_GAP_MS = 180;
 const UNLOCK_TILE_HEX_SIZE = 52;
@@ -139,8 +147,11 @@ const menuPanels = {
   progress: document.getElementById('panel-progress'),
   themes: document.getElementById('panel-themes'),
 };
+const metaThemeColorEl = document.getElementById('meta-theme-color');
 const toggleAutoPlace = document.getElementById('toggle-auto-place');
 const toggleShowTips = document.getElementById('toggle-show-tips');
+const rowFullscreenEl = document.getElementById('row-fullscreen');
+const toggleFullscreen = document.getElementById('toggle-fullscreen');
 const modesListEl = document.getElementById('modes-list');
 const btnResume = document.getElementById('btn-resume');
 const btnSavePostcardMenu = document.getElementById('btn-save-postcard-menu');
@@ -238,9 +249,18 @@ function getLandmarkInfo(landmarkId) {
   return null;
 }
 
-function applyTheme(themeId) {
+function syncThemeChrome(themeId) {
   const id = themeId || 'spring';
   document.documentElement.dataset.theme = id;
+  const color = THEME_CHROME_COLORS[id] || THEME_CHROME_COLORS.spring;
+  if (metaThemeColorEl) {
+    metaThemeColorEl.setAttribute('content', color);
+  }
+}
+
+function applyTheme(themeId) {
+  const id = themeId || 'spring';
+  syncThemeChrome(id);
   if (typeof renderer.setTheme === 'function') {
     renderer.setTheme(id);
   }
@@ -3105,16 +3125,90 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-window.addEventListener('resize', () => {
+const isFullscreenSupported = Boolean(
+  document.fullscreenEnabled || document.webkitFullscreenEnabled
+);
+
+function getFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function syncFullscreenToggle() {
+  if (!rowFullscreenEl) return;
+  if (!isFullscreenSupported) {
+    rowFullscreenEl.hidden = true;
+    return;
+  }
+  rowFullscreenEl.hidden = false;
+  if (toggleFullscreen) {
+    toggleFullscreen.checked = Boolean(getFullscreenElement());
+  }
+}
+
+let viewportResizeRaf = null;
+function scheduleViewportResize() {
   renderer.resize();
   syncPedestalState(game.getState());
-});
+  if (viewportResizeRaf !== null) {
+    window.cancelAnimationFrame(viewportResizeRaf);
+  }
+  viewportResizeRaf = window.requestAnimationFrame(() => {
+    viewportResizeRaf = null;
+    renderer.resize();
+    syncPedestalState(game.getState());
+  });
+}
+
+if (toggleFullscreen) {
+  toggleFullscreen.addEventListener('change', () => {
+    const wantsFullscreen = Boolean(toggleFullscreen.checked);
+    const rootEl = document.documentElement;
+    if (wantsFullscreen) {
+      const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        try {
+          Promise.resolve(req.call(rootEl)).catch(() => {
+            syncFullscreenToggle();
+          });
+        } catch {
+          syncFullscreenToggle();
+        }
+      } else {
+        syncFullscreenToggle();
+      }
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof exit === 'function' && getFullscreenElement()) {
+        try {
+          Promise.resolve(exit.call(document)).catch(() => {
+            syncFullscreenToggle();
+          });
+        } catch {
+          syncFullscreenToggle();
+        }
+      } else {
+        syncFullscreenToggle();
+      }
+    }
+  });
+}
+
+function handleFullscreenChange() {
+  syncFullscreenToggle();
+  scheduleViewportResize();
+}
+
+document.addEventListener('fullscreenchange', handleFullscreenChange);
+document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+window.addEventListener('resize', scheduleViewportResize);
+window.addEventListener('orientationchange', scheduleViewportResize);
 
 /* ============================================================================
    Boot Renderer & Initial UI
    ============================================================================ */
 
 hydrateSprites();
+syncFullscreenToggle();
 const initialState = game.getState();
 applyTheme(initialState.activeTheme || 'spring');
 renderer.resize();
