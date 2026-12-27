@@ -2448,6 +2448,10 @@ let didDrag = false;
 let wasPinching = false;
 let prevPinchDist = 0;
 let prevPinchMid = null;
+let previewDragPointerId = null;
+let previewDragOriginSpot = null; // { q, r } | null
+let previewDragPointerType = 'mouse';
+let isDraggingPreviewTile = false;
 
 function getPinchMetrics() {
   const pts = Array.from(activePointers.values());
@@ -2458,6 +2462,27 @@ function getPinchMetrics() {
     midX: (pts[0].x + pts[1].x) * 0.5,
     midY: (pts[0].y + pts[1].y) * 0.5,
   };
+}
+
+function cancelPreviewTileDrag(restorePreview = true) {
+  const wasDragging = isDraggingPreviewTile;
+  const originSpot = previewDragOriginSpot;
+  previewDragPointerId = null;
+  previewDragOriginSpot = null;
+  isDraggingPreviewTile = false;
+
+  if (wasDragging) {
+    isDraggingTile = false;
+    dragLockHex = null;
+    if (tilePedestalEl) {
+      tilePedestalEl.classList.remove('is-dragging');
+    }
+    setDragGhostSafe(null);
+    if (restorePreview) {
+      selectedSpot = originSpot;
+      updatePreview();
+    }
+  }
 }
 
 function handleCanvasTap(clientX, clientY) {
@@ -2525,7 +2550,30 @@ canvas.addEventListener('pointerdown', (e) => {
     wasPinching = false;
     prevPinchDist = 0;
     prevPinchMid = null;
+    previewDragPointerId = null;
+    previewDragOriginSpot = null;
+    isDraggingPreviewTile = false;
+
+    const state = game.getState();
+    if (
+      selectedSpot !== null &&
+      dragPointerId === null &&
+      !state.gameOver &&
+      state.currentTile
+    ) {
+      const rect = canvas.getBoundingClientRect();
+      const world = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+      const hex = renderer.worldToHex(world.x, world.y);
+      if (hex.q === selectedSpot.q && hex.r === selectedSpot.r) {
+        previewDragPointerId = e.pointerId;
+        previewDragOriginSpot = { q: selectedSpot.q, r: selectedSpot.r };
+        previewDragPointerType = e.pointerType || 'mouse';
+      }
+    }
   } else if (activePointers.size === 2) {
+    if (previewDragPointerId !== null) {
+      cancelPreviewTileDrag(true);
+    }
     wasPinching = true;
     didDrag = true;
     const metrics = getPinchMetrics();
@@ -2544,6 +2592,50 @@ canvas.addEventListener('pointermove', (e) => {
   ptr.y = e.clientY;
 
   if (activePointers.size === 1 && !wasPinching) {
+    if (e.pointerId === previewDragPointerId) {
+      const state = game.getState();
+      if (state.gameOver || !state.currentTile) {
+        cancelPreviewTileDrag(false);
+        return;
+      }
+
+      if (!isDraggingPreviewTile) {
+        const moved = Math.hypot(ptr.x - ptr.startX, ptr.y - ptr.startY);
+        if (moved <= TILE_DRAG_THRESHOLD_PX) return;
+
+        isDraggingPreviewTile = true;
+        isDraggingTile = true;
+        didDrag = true;
+        if (tilePedestalEl) {
+          tilePedestalEl.classList.add('is-dragging');
+        }
+        if (typeof audio.playPickup === 'function') {
+          audio.playPickup();
+        }
+        if (previewDragOriginSpot) {
+          const originInfo = game.canPlace(
+            previewDragOriginSpot.q,
+            previewDragOriginSpot.r,
+            state.currentTile
+          );
+          dragLockHex =
+            originInfo && originInfo.adjacentCount > 0
+              ? {
+                  q: previewDragOriginSpot.q,
+                  r: previewDragOriginSpot.r,
+                  placementInfo: originInfo,
+                }
+              : null;
+        } else {
+          dragLockHex = null;
+        }
+        syncPedestalState(state);
+      }
+
+      updateTileDragGhost(e.clientX, e.clientY, previewDragPointerType, state);
+      return;
+    }
+
     const moved = Math.hypot(ptr.x - ptr.startX, ptr.y - ptr.startY);
     if (moved >= DRAG_THRESHOLD_PX) {
       didDrag = true;
@@ -2573,6 +2665,73 @@ function handlePointerEnd(e, isCancel) {
   if (activePointers.size < 2) {
     prevPinchDist = 0;
     prevPinchMid = null;
+  }
+
+  if (e.pointerId === previewDragPointerId) {
+    try {
+      canvas.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore release errors on synthetic events
+    }
+
+    const wasDragging = isDraggingPreviewTile;
+    const originSpot = previewDragOriginSpot;
+    const pointerType = previewDragPointerType;
+
+    previewDragPointerId = null;
+    previewDragOriginSpot = null;
+    isDraggingPreviewTile = false;
+
+    if (wasDragging) {
+      const state = game.getState();
+      let finalLockHex = null;
+      if (!isCancel && !state.gameOver && state.currentTile) {
+        const aim = getDragAim(e.clientX, e.clientY, pointerType);
+        finalLockHex = updateDragLock(aim.pointerWorld, aim.isOverDock, state);
+      }
+
+      isDraggingTile = false;
+      dragLockHex = null;
+      if (tilePedestalEl) {
+        tilePedestalEl.classList.remove('is-dragging');
+      }
+      setDragGhostSafe(null);
+
+      if (isCancel) {
+        selectedSpot = originSpot;
+        updatePreview(state);
+        return;
+      }
+
+      if (state.gameOver || !state.currentTile) {
+        updatePreview(state);
+        return;
+      }
+
+      if (finalLockHex !== null) {
+        if (finalLockHex.placementInfo && finalLockHex.placementInfo.valid) {
+          if (state.autoPlace) {
+            commitPlacement(finalLockHex.q, finalLockHex.r);
+          } else {
+            selectedSpot = { q: finalLockHex.q, r: finalLockHex.r };
+            audio.playRotate();
+            updatePreview(state);
+          }
+        } else {
+          audio.playInvalid();
+          selectedSpot = originSpot;
+          updatePreview(state);
+        }
+        return;
+      }
+
+      // Released in open space (far from any frontier hex) — pull tile back into the dock
+      selectedSpot = null;
+      audio.playRotate();
+      updatePreview(state);
+      triggerTileBounce();
+      return;
+    }
   }
 
   if (!isCancel && ptr && !didDrag && !wasPinching && activePointers.size === 0) {
@@ -2702,10 +2861,33 @@ function setDragGhostSafe(dragOrNull) {
   }
 }
 
+function updateTileDragGhost(clientX, clientY, pointerType, state) {
+  if (state.gameOver || !state.currentTile) return;
+
+  const aim = getDragAim(clientX, clientY, pointerType);
+  const prevLockQ = dragLockHex ? dragLockHex.q : null;
+  const prevLockR = dragLockHex ? dragLockHex.r : null;
+  const lockHex = updateDragLock(aim.pointerWorld, aim.isOverDock, state);
+  if (lockHex && (lockHex.q !== prevLockQ || lockHex.r !== prevLockR)) {
+    if (typeof audio.playSnap === 'function') {
+      audio.playSnap();
+    }
+  }
+
+  // Clear tap-preview while dragging so renderer never double-draws
+  renderer.setPreview(null);
+  setDragGhostSafe({
+    pointerWorldX: aim.pointerWorld.x,
+    pointerWorldY: aim.pointerWorld.y,
+    tile: state.currentTile,
+    lockHex,
+  });
+}
+
 if (tilePedestalEl) {
   tilePedestalEl.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (dragPointerId !== null) return;
+    if (dragPointerId !== null || previewDragPointerId !== null) return;
 
     const state = game.getState();
     if (state.gameOver || !state.currentTile) return;
@@ -2743,26 +2925,7 @@ if (tilePedestalEl) {
       syncPedestalState(state);
     }
 
-    if (state.gameOver || !state.currentTile) return;
-
-    const aim = getDragAim(e.clientX, e.clientY, dragPointerType);
-    const prevLockQ = dragLockHex ? dragLockHex.q : null;
-    const prevLockR = dragLockHex ? dragLockHex.r : null;
-    const lockHex = updateDragLock(aim.pointerWorld, aim.isOverDock, state);
-    if (lockHex && (lockHex.q !== prevLockQ || lockHex.r !== prevLockR)) {
-      if (typeof audio.playSnap === 'function') {
-        audio.playSnap();
-      }
-    }
-
-    // Clear tap-preview while dragging so renderer never double-draws
-    renderer.setPreview(null);
-    setDragGhostSafe({
-      pointerWorldX: aim.pointerWorld.x,
-      pointerWorldY: aim.pointerWorld.y,
-      tile: state.currentTile,
-      lockHex,
-    });
+    updateTileDragGhost(e.clientX, e.clientY, dragPointerType, state);
   });
 
   const finishTileDrag = (e, isCancel) => {
