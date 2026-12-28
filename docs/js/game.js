@@ -635,6 +635,7 @@ export function createGame(options = {}) {
       autoPlace: false,
       showTips: true,
       seenTips: [],
+      tutorialDone: false,
       unlockedChallenges: [],
       unlockedLandmarks: [],
       unlockedBadges: [],
@@ -700,6 +701,11 @@ export function createGame(options = {}) {
         ? [...new Set(parsed.seenTips.filter((id) => typeof id === 'string' && id.length > 0))]
         : [];
       const showTips = typeof parsed.showTips === 'boolean' ? parsed.showTips : true;
+      const totalTilesPlaced = Math.max(0, Number(parsed.totalTilesPlaced) || 0);
+      const tutorialDone =
+        typeof parsed.tutorialDone === 'boolean'
+          ? parsed.tutorialDone
+          : Boolean(totalTilesPlaced > 0);
 
       return {
         bestScore: Math.max(parsedBest, bestScores.classic, bestScores.daily, bestScores.quick, bestScores.hardcore),
@@ -709,7 +715,7 @@ export function createGame(options = {}) {
         lastDailyDate: typeof parsed.lastDailyDate === 'string' ? parsed.lastDailyDate : null,
         dailyGamesFinished: Math.max(0, Number(parsed.dailyGamesFinished) || 0),
         totalGames: Math.max(0, Number(parsed.totalGames) || 0),
-        totalTilesPlaced: Math.max(0, Number(parsed.totalTilesPlaced) || 0),
+        totalTilesPlaced,
         totalMissions: Math.max(0, Number(parsed.totalMissions) || 0),
         totalFlagsClosed: Math.max(0, Number(parsed.totalFlagsClosed) || 0),
         totalPerfects: Math.max(0, Number(parsed.totalPerfects) || 0),
@@ -720,6 +726,7 @@ export function createGame(options = {}) {
         autoPlace: Boolean(parsed.autoPlace),
         showTips,
         seenTips,
+        tutorialDone,
         unlockedChallenges,
         unlockedLandmarks,
         unlockedBadges,
@@ -896,6 +903,12 @@ export function createGame(options = {}) {
     profile.seenTips = [];
     profile.showTips = true;
     persistProfile();
+  }
+
+  function setTutorialDone(done) {
+    profile.tutorialDone = Boolean(done);
+    persistProfile();
+    return profile.tutorialDone;
   }
 
   function readBestScore() {
@@ -2349,6 +2362,7 @@ export function createGame(options = {}) {
       activeTheme: profile.activeTheme,
       autoPlace: Boolean(profile.autoPlace),
       showTips: Boolean(profile.showTips),
+      tutorialDone: Boolean(profile.tutorialDone),
       profile: getProfile(),
     };
   }
@@ -2495,6 +2509,7 @@ export function createGame(options = {}) {
     markTipSeen,
     setShowTips,
     resetTips,
+    setTutorialDone,
     setMode,
     newGame,
     save,

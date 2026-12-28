@@ -677,7 +677,7 @@ body {
 }
 
 /* ==========================================================================
-   Bottom Thumb-Friendly Dock (Rotate | LARGE Active Tile | Place)
+   Bottom Thumb-Friendly Dock (LARGE Active Tile | Place) + Micro-Tutorial
    ========================================================================== */
 
 .bottom-dock-wrap {
@@ -690,8 +690,137 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 0 max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+
+.micro-tutorial {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(92vw, 358px);
+  padding: 9px 11px 9px 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.96) 0%, rgba(247, 239, 222, 0.95) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid var(--border-brass);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 26px rgba(56, 47, 36, 0.16),
+    0 2px 6px rgba(178, 123, 32, 0.12);
+  color: var(--ink-primary);
+  animation: microTutorialIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.micro-tutorial[hidden] {
+  display: none;
+}
+
+@keyframes microTutorialIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.micro-tutorial-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(243, 203, 108, 0.34) 0%, rgba(212, 155, 56, 0.22) 100%);
+  border: 1px solid rgba(212, 155, 56, 0.45);
+  color: #6b4608;
+}
+
+.micro-tutorial-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.micro-tutorial-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.micro-tutorial-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.micro-tutorial-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(122, 102, 74, 0.26);
+  transition: transform 0.2s ease, background-color 0.2s ease, width 0.2s ease;
+}
+
+.micro-tutorial-dot.is-active {
+  width: 16px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--gold-500) 0%, var(--gold-400) 100%);
+}
+
+.micro-tutorial-dot.is-done {
+  background: var(--sage-500);
+}
+
+.micro-tutorial-step-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
+.micro-tutorial-text {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink-primary);
+}
+
+.micro-tutorial-skip {
+  flex-shrink: 0;
+  align-self: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-warm);
+  background: rgba(255, 253, 247, 0.85);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.micro-tutorial-skip:hover {
+  background: #f4ecdc;
+  color: var(--ink-primary);
+}
+
+.micro-tutorial-skip:active {
+  transform: scale(0.95);
 }
 
 .placement-hint {
@@ -707,6 +836,10 @@ body {
   text-align: center;
   box-shadow: 0 4px 12px rgba(56, 47, 36, 0.16);
   transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.placement-hint[hidden] {
+  display: none;
 }
 
 .placement-hint.is-valid {
@@ -762,18 +895,19 @@ body {
 
 .bottom-dock {
   pointer-events: auto;
-  width: 100%;
-  max-width: 420px;
-  display: grid;
-  grid-template-columns: minmax(84px, 1fr) auto minmax(84px, 1fr);
+  width: auto;
+  min-width: 268px;
+  max-width: min(320px, calc(100vw - 24px));
+  display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 14px 10px 16px;
   background: var(--surface-card);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-warm);
-  border-radius: var(--radius-card);
+  border-radius: 28px;
   box-shadow: var(--shadow-dock);
 }
 
@@ -782,6 +916,12 @@ body {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+.dock-right {
+  flex: 1;
+  min-width: 116px;
+  max-width: 148px;
 }
 
 .dock-btn {
@@ -816,31 +956,11 @@ body {
   letter-spacing: 0.01em;
 }
 
-.btn-rotate {
-  min-height: 100px;
-  flex-direction: column;
-  gap: 3px;
-  background: linear-gradient(180deg, #fffef9 0%, #f6eedf 100%);
-  color: var(--ink-primary);
-  box-shadow: var(--bevel-highlight), 0 2px 8px rgba(56, 47, 36, 0.09);
-}
-
-.btn-rotate .btn-icon {
-  font-size: 22px;
-}
-
-.btn-rotate .btn-text {
-  font-size: 13px;
-}
-
-.btn-rotate:hover:not(:disabled) {
-  background: #f5eddd;
-}
-
 .btn-place {
-  min-height: 100px;
+  min-height: 98px;
+  border-radius: 20px;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   background: linear-gradient(180deg, var(--sage-500) 0%, var(--sage-600) 100%);
   color: #fdfbf5;
   border-color: rgba(66, 97, 62, 0.45);
@@ -852,7 +972,7 @@ body {
 }
 
 .btn-place .btn-text {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .btn-place.is-ready {
@@ -872,6 +992,10 @@ body {
   box-shadow: none;
   cursor: not-allowed;
   opacity: 0.85;
+}
+
+.btn-place.tutorial-spotlight:not(:disabled) {
+  animation: tutorialSpotlightPulse 1.5s ease-in-out infinite;
 }
 
 .place-pts {
@@ -897,9 +1021,9 @@ body {
 
 .active-tile-pedestal {
   position: relative;
-  width: 122px;
-  height: 122px;
-  margin: -14px 0 -4px;
+  width: 112px;
+  height: 112px;
+  margin: -10px 0 -4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -932,8 +1056,8 @@ body {
 .current-tile-btn {
   position: relative;
   z-index: 2;
-  width: 122px;
-  height: 122px;
+  width: 112px;
+  height: 112px;
   padding: 0;
   border-radius: 22px;
   border: 2px solid rgba(106, 143, 99, 0.42);
@@ -950,6 +1074,49 @@ body {
 .current-tile-btn.is-landmark {
   border-color: var(--gold-500);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 3px rgba(212, 155, 56, 0.28), 0 6px 18px rgba(178, 123, 32, 0.28);
+}
+
+.active-tile-pedestal.tutorial-spotlight .current-tile-btn {
+  border-color: var(--gold-500);
+  animation: tutorialSpotlightPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes tutorialSpotlightPulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 0 0 3px rgba(231, 181, 82, 0.55),
+      0 0 18px rgba(212, 155, 56, 0.42);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 0 0 7px rgba(231, 181, 82, 0.28),
+      0 0 26px rgba(212, 155, 56, 0.58);
+  }
+}
+
+.tile-rotate-cue {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f3cb6c 0%, #d49b38 100%);
+  color: #3a2405;
+  border: 2px solid var(--surface-elevated);
+  box-shadow: 0 3px 9px rgba(178, 123, 32, 0.34);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tile-rotate-cue[hidden],
+.active-tile-pedestal.is-empty .tile-rotate-cue {
+  display: none;
 }
 
 .current-tile-btn:active {
@@ -1025,8 +1192,8 @@ body {
 }
 
 .current-tile-canvas {
-  width: 112px;
-  height: 112px;
+  width: 106px;
+  height: 106px;
   display: block;
   touch-action: none;
   transition: opacity 0.14s ease;
@@ -2354,7 +2521,7 @@ dialog.cozy-dialog::backdrop {
 .go-mode-badge,
 .go-unlocks-heading,
 .place-pts:not([hidden]),
-.placement-hint {
+.placement-hint:not([hidden]) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2409,20 +2576,30 @@ dialog.cozy-dialog::backdrop {
     height: 36px;
   }
 
-  .bottom-dock {
-    padding: 8px 9px;
+  .micro-tutorial {
     gap: 8px;
+    padding: 8px 9px 8px 10px;
+  }
+
+  .micro-tutorial-text {
+    font-size: 12px;
+  }
+
+  .bottom-dock {
+    min-width: 248px;
+    padding: 8px 12px;
+    gap: 10px;
   }
 
   .active-tile-pedestal,
   .current-tile-btn {
-    width: 116px;
-    height: 116px;
+    width: 106px;
+    height: 106px;
   }
 
   .current-tile-canvas {
-    width: 108px;
-    height: 108px;
+    width: 100px;
+    height: 100px;
   }
 }
 
@@ -2482,6 +2659,25 @@ dialog.cozy-dialog::backdrop {
     padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom)) 0;
   }
 
+  .micro-tutorial {
+    position: fixed;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: min(360px, calc(100vw - 148px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .micro-tutorial-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .micro-tutorial-text {
+    font-size: 12px;
+  }
+
   .placement-hint {
     position: fixed;
     left: max(10px, env(safe-area-inset-left));
@@ -2504,26 +2700,30 @@ dialog.cozy-dialog::backdrop {
 
   .bottom-dock {
     width: 112px;
+    min-width: 0;
     max-width: 112px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 9px 8px;
+    gap: 10px;
+    padding: 10px 9px;
     border-radius: 22px;
   }
 
   .dock-right {
     order: 1;
     width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: 0 0 auto;
   }
 
   .active-tile-pedestal {
     order: 2;
     width: 92px;
     height: 92px;
-    margin: 2px 0;
+    margin: 2px 0 4px;
   }
 
   .tile-stack-layer {
@@ -2546,6 +2746,13 @@ dialog.cozy-dialog::backdrop {
     height: 58px;
   }
 
+  .tile-rotate-cue {
+    top: -5px;
+    left: -5px;
+    width: 22px;
+    height: 22px;
+  }
+
   .tiles-left-pill {
     right: -5px;
     bottom: -5px;
@@ -2555,32 +2762,20 @@ dialog.cozy-dialog::backdrop {
     font-size: 11.5px;
   }
 
-  .dock-left {
-    order: 3;
-    width: 100%;
-  }
-
-  .btn-place,
-  .btn-rotate {
-    min-height: 44px;
+  .btn-place {
+    min-height: 48px;
     flex-direction: row;
+    flex-wrap: wrap;
     gap: 4px;
-    padding: 6px 6px;
+    padding: 6px;
     border-radius: 14px;
   }
 
-  .btn-place {
-    min-height: 46px;
-    flex-wrap: wrap;
-  }
-
-  .btn-place .btn-icon,
-  .btn-rotate .btn-icon {
+  .btn-place .btn-icon {
     font-size: 17px;
   }
 
-  .btn-place .btn-text,
-  .btn-rotate .btn-text {
+  .btn-place .btn-text {
     font-size: 12px;
   }
 

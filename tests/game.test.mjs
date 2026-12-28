@@ -1631,6 +1631,69 @@ describe('game.js replayability & progression features', () => {
     assert.equal(typeof ls.worldSeed, 'number');
     assert.equal(ls.doublePerfects, 0);
   });
+
+  it('defaults tutorialDone to false, persists via setTutorialDone(), resets for replay, and migrates legacy profiles', () => {
+    const storage = createMockStorage();
+    const game = createGame({ mode: 'classic', storage, rngSeed: 501 });
+
+    // Fresh profile defaults to false
+    assert.equal(game.getState().tutorialDone, false);
+    assert.equal(game.getProfile().tutorialDone, false);
+
+    // Persists true across reload via setTutorialDone(true)
+    assert.equal(game.setTutorialDone(true), true);
+    assert.equal(game.getState().tutorialDone, true);
+    assert.equal(game.getProfile().tutorialDone, true);
+
+    const reloaded = createGame({ mode: 'classic', storage, rngSeed: 502 });
+    assert.equal(reloaded.getState().tutorialDone, true);
+    assert.equal(reloaded.getProfile().tutorialDone, true);
+
+    // Place a tile so totalTilesPlaced > 0, then reset tutorialDone to false for replay
+    const spot = reloaded.getState().validSpots.find((v) => v.validNow) || reloaded.getState().validSpots[0];
+    while (!reloaded.canPlace(spot.q, spot.r).valid) {
+      reloaded.rotateCurrent(1);
+    }
+    reloaded.placeTile(spot.q, spot.r);
+    assert.ok(reloaded.getProfile().totalTilesPlaced > 0);
+
+    assert.equal(reloaded.setTutorialDone(false), false);
+    assert.equal(reloaded.getState().tutorialDone, false);
+    assert.equal(reloaded.getProfile().tutorialDone, false);
+
+    // Explicit false persists across reload even when totalTilesPlaced > 0
+    const reloadedReplay = createGame({ mode: 'classic', storage, rngSeed: 503 });
+    assert.equal(reloadedReplay.getState().tutorialDone, false);
+    assert.equal(reloadedReplay.getProfile().tutorialDone, false);
+
+    // Legacy saved profile without tutorialDone: experienced player (totalTilesPlaced > 0) -> true
+    storage.setItem(
+      PROFILE_STORAGE_KEY,
+      JSON.stringify({
+        bestScore: 240,
+        totalTilesPlaced: 12,
+        unlockedThemes: ['spring'],
+        activeTheme: 'spring',
+      })
+    );
+    const legacyExperienced = createGame({ mode: 'classic', storage, rngSeed: 504 });
+    assert.equal(legacyExperienced.getState().tutorialDone, true);
+    assert.equal(legacyExperienced.getProfile().tutorialDone, true);
+
+    // Legacy saved profile without tutorialDone: brand-new player (totalTilesPlaced === 0) -> false
+    storage.setItem(
+      PROFILE_STORAGE_KEY,
+      JSON.stringify({
+        bestScore: 0,
+        totalTilesPlaced: 0,
+        unlockedThemes: ['spring'],
+        activeTheme: 'spring',
+      })
+    );
+    const legacyFresh = createGame({ mode: 'classic', storage, rngSeed: 505 });
+    assert.equal(legacyFresh.getState().tutorialDone, false);
+    assert.equal(legacyFresh.getProfile().tutorialDone, false);
+  });
 });
 
 

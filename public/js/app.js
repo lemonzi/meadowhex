@@ -120,12 +120,19 @@ const worldArrivalBannerEl = document.getElementById('world-arrival-banner');
 const worldArrivalEyebrowEl = document.getElementById('world-arrival-eyebrow');
 const worldArrivalNameEl = document.getElementById('world-arrival-name');
 const worldArrivalSubtitleEl = document.getElementById('world-arrival-subtitle');
+const microTutorialEl = document.getElementById('micro-tutorial');
+const microTutorialIconEl = document.getElementById('micro-tutorial-icon');
+const microTutorialDotsEl = document.getElementById('micro-tutorial-dots');
+const microTutorialStepLabelEl = document.getElementById('micro-tutorial-step-label');
+const microTutorialTextEl = document.getElementById('micro-tutorial-text');
+const btnSkipTutorial = document.getElementById('btn-skip-tutorial');
 const placementHintEl = document.getElementById('placement-hint');
 const landmarkPillEl = document.getElementById('landmark-pill');
 
 const bottomDockEl = document.querySelector('.bottom-dock');
 const tilePedestalEl = document.getElementById('tile-pedestal');
 const currentTileCanvas = document.getElementById('current-tile-canvas');
+const tileRotateCueEl = document.getElementById('tile-rotate-cue');
 const tilesLeftPillEl = document.getElementById('tiles-left-pill');
 const tilesLeftEl = document.getElementById('tiles-left-value');
 
@@ -134,7 +141,6 @@ const btnSound = document.getElementById('btn-sound');
 const btnRecenter = document.getElementById('btn-recenter');
 const btnMenu = document.getElementById('btn-menu');
 const btnCurrentTile = document.getElementById('btn-current-tile');
-const btnRotate = document.getElementById('btn-rotate');
 const btnPlace = document.getElementById('btn-place');
 const placePtsEl = document.getElementById('place-pts');
 
@@ -167,6 +173,7 @@ const themesGridEl = document.getElementById('themes-grid');
 const helpDialog = document.getElementById('help-dialog');
 const btnHelpClose = document.getElementById('btn-help-close');
 const btnHelpDone = document.getElementById('btn-help-done');
+const btnReplayTutorial = document.getElementById('btn-replay-tutorial');
 const btnResetTips = document.getElementById('btn-reset-tips');
 
 const unlockDialog = document.getElementById('unlock-dialog');
@@ -1342,6 +1349,113 @@ function updateLandmarkPill(tile) {
   landmarkPillEl.hidden = false;
 }
 
+/* ============================================================================
+   Interactive 3-Step Micro-Tutorial Coachmark
+   ============================================================================ */
+
+const TUTORIAL_STEPS = {
+  1: {
+    id: 'rotate',
+    sprite: 'rotate',
+    text: 'Tap the tile to rotate it 60°',
+  },
+  2: {
+    id: 'stage',
+    sprite: 'classic',
+    text: 'Drag the tile onto a glowing hex (or tap a hex)',
+  },
+  3: {
+    id: 'place',
+    sprite: 'place',
+    text: 'Tap the tile on the board to spin, drag to move, or tap Place',
+  },
+};
+
+let tutorialStep = 0; // 0 = inactive/done, 1 = rotate, 2 = stage, 3 = place
+
+function isTutorialActive() {
+  return tutorialStep >= 1 && tutorialStep <= 3;
+}
+
+function setTutorialDoneSafe(done) {
+  if (typeof game.setTutorialDone === 'function') {
+    game.setTutorialDone(Boolean(done));
+  }
+  game.save();
+}
+
+function syncTutorialUI(state = game.getState()) {
+  const active = isTutorialActive() && state && !state.gameOver && Boolean(state.currentTile);
+
+  if (!active) {
+    if (microTutorialEl) microTutorialEl.hidden = true;
+    if (tilePedestalEl) tilePedestalEl.classList.remove('tutorial-spotlight');
+    if (btnPlace) btnPlace.classList.remove('tutorial-spotlight');
+    if (tileRotateCueEl) tileRotateCueEl.hidden = true;
+    if (placementHintEl) placementHintEl.hidden = false;
+    return;
+  }
+
+  const cfg = TUTORIAL_STEPS[tutorialStep] || TUTORIAL_STEPS[1];
+
+  if (placementHintEl) {
+    placementHintEl.hidden = true;
+  }
+
+  if (microTutorialEl) {
+    microTutorialEl.dataset.step = String(tutorialStep);
+    microTutorialEl.hidden = false;
+  }
+  if (microTutorialIconEl) {
+    microTutorialIconEl.replaceChildren(createSpriteNode(cfg.sprite, 20));
+  }
+  if (microTutorialStepLabelEl) {
+    microTutorialStepLabelEl.textContent = `${tutorialStep}/3`;
+  }
+  if (microTutorialTextEl) {
+    microTutorialTextEl.textContent = cfg.text;
+  }
+  if (microTutorialDotsEl) {
+    for (const dot of microTutorialDotsEl.querySelectorAll('.micro-tutorial-dot')) {
+      const dotStep = Number(dot.dataset.step) || 0;
+      dot.classList.toggle('is-active', dotStep === tutorialStep);
+      dot.classList.toggle('is-done', dotStep < tutorialStep);
+    }
+  }
+
+  const showPedestalSpotlight = tutorialStep === 1 && !isPedestalEmpty(state);
+  if (tilePedestalEl) {
+    tilePedestalEl.classList.toggle('tutorial-spotlight', showPedestalSpotlight);
+  }
+  if (tileRotateCueEl) {
+    tileRotateCueEl.hidden = !showPedestalSpotlight;
+  }
+  if (btnPlace) {
+    btnPlace.classList.toggle('tutorial-spotlight', tutorialStep === 3);
+  }
+}
+
+function startTutorial() {
+  const state = game.getState();
+  if (!state || state.gameOver || !state.currentTile) {
+    tutorialStep = 0;
+    syncTutorialUI(state);
+    return;
+  }
+  tutorialStep = 1;
+  syncTutorialUI(state);
+}
+
+function completeTutorial({ showCompletionToast = true } = {}) {
+  const wasActive = isTutorialActive();
+  tutorialStep = 0;
+  setTutorialDoneSafe(true);
+  syncTutorialUI(game.getState());
+  if (showCompletionToast && wasActive) {
+    showToast("You're ready — happy building!", 'level', 'sparkle');
+  }
+}
+
 /**
  * Synchronize the dock pedestal slot (.is-empty), tile canvas, landmark pill, and accessible label.
  */
@@ -1387,7 +1501,12 @@ function updatePreview(state = game.getState()) {
         ? 'Tap or drag onto a glowing hex to place'
         : 'Tap or drag a tile onto a glowing hex';
     syncPedestalState(state);
+    syncTutorialUI(state);
     return;
+  }
+
+  if (tutorialStep === 1 || tutorialStep === 2) {
+    tutorialStep = 3;
   }
 
   const placementInfo = game.canPlace(selectedSpot.q, selectedSpot.r, state.currentTile);
@@ -1458,6 +1577,7 @@ function updatePreview(state = game.getState()) {
     placementHintEl.textContent = getFriendlyInvalidReason(placementInfo.reason);
   }
   syncPedestalState(state);
+  syncTutorialUI(state);
 }
 
 function formatQuestGoalSummary(quest) {
@@ -2231,12 +2351,18 @@ function rotateTile(delta = 1, bounce = true) {
   if (bounce && !isPedestalEmpty(updated)) {
     triggerTileBounce();
   }
+  if (tutorialStep === 1) {
+    tutorialStep = selectedSpot !== null ? 3 : 2;
+  }
   updatePreview(updated);
 }
 
 function pickUpPreviewTile() {
   if (!selectedSpot) return;
   selectedSpot = null;
+  if (tutorialStep === 3) {
+    tutorialStep = 2;
+  }
   audio.playRotate();
   updatePreview(game.getState());
   triggerTileBounce();
@@ -2374,6 +2500,9 @@ function commitPlacement(targetQ, targetR) {
 
   selectedSpot = null;
   renderer.setPreview(null);
+  if (isTutorialActive()) {
+    completeTutorial({ showCompletionToast: true });
+  }
   game.save();
   const updatedState = game.getState();
   updateHud(updatedState);
@@ -2424,6 +2553,11 @@ function startNewWorld(mode) {
     renderer.centerOn(0, 0);
   }
   updateHud(nextState);
+  if (!nextState.gameOver && !nextState.tutorialDone) {
+    startTutorial();
+  } else {
+    syncTutorialUI(nextState);
+  }
   showWorldArrivalBanner(nextState);
   checkDiscoveryTips(nextState);
 }
@@ -3020,8 +3154,13 @@ btnCurrentTile.addEventListener('click', () => {
     rotateTile(1, true);
   }
 });
-btnRotate.addEventListener('click', () => rotateTile(1, true));
 btnPlace.addEventListener('click', () => commitPlacement());
+
+if (btnSkipTutorial) {
+  btnSkipTutorial.addEventListener('click', () => {
+    completeTutorial({ showCompletionToast: false });
+  });
+}
 
 if (toggleAutoPlace) {
   toggleAutoPlace.addEventListener('change', () => {
@@ -3146,6 +3285,21 @@ if (btnHelpClose) {
 
 if (btnHelpDone) {
   btnHelpDone.addEventListener('click', () => helpDialog.close());
+}
+
+if (btnReplayTutorial) {
+  btnReplayTutorial.addEventListener('click', () => {
+    setTutorialDoneSafe(false);
+    if (helpDialog && helpDialog.open) {
+      helpDialog.close();
+    }
+    if (selectedSpot !== null) {
+      selectedSpot = null;
+      renderer.setPreview(null);
+      updatePreview(game.getState());
+    }
+    startTutorial();
+  });
 }
 
 if (btnResetTips) {
@@ -3315,6 +3469,11 @@ if (typeof renderer.centerOn === 'function') {
   renderer.centerOn(0, 0);
 }
 updateHud(initialState);
+if (!initialState.gameOver && !initialState.tutorialDone) {
+  startTutorial();
+} else {
+  syncTutorialUI(initialState);
+}
 if (!initialState.gameOver) {
   showWorldArrivalBanner(initialState);
 }
